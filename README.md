@@ -7,9 +7,17 @@
 
 1. **HTTP 直连**。请求头优先要 Markdown（不少文档站会直接返回原文），带重试、代理、编码识别（GBK 等）。
 2. **浏览器渲染兜底**。拿到的是 JS 空壳、访问检查页或内容过少时，自动改用无头 Chromium 渲染后再提取。
-3. **按类型转换**。网页提取正文并转成 Markdown（保留标题层级、代码块语言、表格、绝对链接）；PDF 抽取文本；
-   Word、Excel、PPT 文档转成 Markdown；JSON、纯文本原样返回；图片作为图片内容返回。
+3. **按类型转换**。网页提取正文并转成 Markdown（保留标题层级、代码块语言、表格、绝对链接，公式转成 TeX 源码）；
+   PDF 抽取文本；Word、Excel、PPT 文档转成 Markdown；JSON、纯文本原样返回；图片作为图片内容返回。
 4. **控制输出长度**。长内容只返回开头一段，末尾附上续读用的 `offset` 和后续章节目录；也可以用 `search` 只取相关段落。
+
+**arXiv 论文直接读全文**。`arxiv.org/abs/…` 是摘要页，上面只有摘要。给这种地址（或 `doi.org/10.48550/arXiv.…`）时，
+会改读同一版论文的全文：有 HTML 版读 HTML 版，没有的（多为较早的论文）读 PDF。摘要页上的题录
+（各版本的提交日期、学科、作者备注、期刊引用等）附在全文前面，头部写明实际读的是哪个地址。
+地址里带版本号的按那一版读，并提示最新版本是哪个。想看摘要页本身，传 `mode="full"`。
+
+**公式**。网页里的 MathML 公式（arXiv 的 HTML 版、ar5iv、KaTeX 渲染的页面、维基百科）换成它自带的 TeX 源码：
+行内写成 `$…$`，独占一行的写成 `$$…$$`，编号写成 `\tag{1}`。页面没有附带源码的公式保持原样。
 
 页面本身抓不到时，还有三条不依赖任何第三方抓取服务的路，详见[抓不到的时候](#抓不到的时候)：
 站点自己的官方接口、论文的开放获取版本、本服务以前保存的副本。
@@ -173,7 +181,7 @@ IEEE Xplore、多数被 Cloudflare 质询的新闻和博客站）会如实返回
 | `WEBFETCH_BROWSER` | `auto` | `off` 可完全禁用浏览器渲染 |
 | `WEBFETCH_BROWSER_CONCURRENCY` | `4` | 同时渲染的页面数；每个页面占用约 100–200 MB 内存 |
 | `WEBFETCH_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取回环、内网和云厂商元数据地址 |
-| `WEBFETCH_ADAPTERS` | `on` | `off` 关闭站点官方接口和论文开放版本这两条路，只抓页面本身 |
+| `WEBFETCH_ADAPTERS` | `on` | `off` 关闭站点官方接口、论文开放版本、arXiv 摘要页改读全文，只抓页面本身 |
 | `WEBFETCH_STACKEXCHANGE_KEY` | 无 | Stack Exchange 接口密钥，可选；不填每个 IP 每天 300 次 |
 | `WEBFETCH_OPENALEX_KEY` | 无 | OpenAlex 接口密钥，可选；不填时过滤查询每个 IP 每天 1000 次 |
 | `WEBFETCH_CONTACT_EMAIL` | 无 | 可选；填了会随请求发给 Crossref 和 OpenAlex，它们据此给更稳定的访问 |

@@ -7,6 +7,8 @@
 两种时机：
 - 优先：npm 包页、Stack Exchange 问答页。页面必然要过人机验证，接口稳定，直接读接口，
   省掉注定失败的页面请求；接口失败时仍会回到正常抓取流程。
+  arXiv 的摘要页也在这一类，原因不同：页面能抓到，但上面只有摘要，全文在同一篇论文的
+  HTML 版和 PDF 里，所以改读全文，把摘要页上的题录附在开头。
 - 兜底：论文页。先按正常流程抓页面（能抓到时页面上有全文），没成功才按地址里的编号
   （DOI、PII、PMID 等）去开放数据里取题录和摘要，再读它的开放获取全文。
 """
@@ -23,12 +25,14 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
-from urllib.parse import parse_qs, quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urljoin, urlsplit
+
+from bs4 import BeautifulSoup, Tag
 
 from .config import Settings
 from .document import Document, describe_failure
 from .extract import html_to_markdown, tidy_markdown, visible_len
-from .http_fetch import FetchError, HttpFetcher, decode_text
+from .http_fetch import ACCEPT_HTML, FetchError, HttpFetcher, decode_text
 from .jats import jats_to_markdown
 from .netguard import BlockedAddressError
 
@@ -88,6 +92,28 @@ def stackexchange_ref(url: str) -> tuple[str, str, int] | None:
     if match.group(1):
         return host, "question", int(match.group(1))
     return host, "answer", int(match.group(2))
+
+
+# 新式编号 2505.03691，旧式编号 hep-th/9711200、math.GT/0309136
+_ARXIV_ID = r"(\d{4}\.\d{4,5}|[a-z][a-z-]*(?:\.[A-Za-z-]+)?/\d{7})"
+_ARXIV_ABS = re.compile(rf"^/abs/{_ARXIV_ID}(v\d+)?/?$", re.I)
+_ARXIV_DOI = re.compile(rf"^/10\.48550/arxiv\.{_ARXIV_ID}(v\d+)?/?$", re.I)
+
+
+def arxiv_abs_ref(url: str) -> str | None:
+    """arXiv 摘要页的地址（或指向它的 arXiv DOI）→ 论文编号，地址里写了版本就带上（如 2505.03691v2）。
+
+    只认摘要页：/pdf/ 和 /html/ 的地址本身就是全文，照常抓取即可。
+    """
+    host = _host(url)
+    path = unquote(urlsplit(url).path)
+    if host in ("arxiv.org", "export.arxiv.org", "browse.arxiv.org"):
+        match = _ARXIV_ABS.match(path)
+    elif host in ("doi.org", "dx.doi.org"):
+        match = _ARXIV_DOI.match(path)
+    else:
+        return None
+    return match.group(1) + (match.group(2) or "").lower() if match else None
 
 
 @dataclass(frozen=True)
@@ -486,6 +512,108 @@ def stackexchange_markdown(question: dict[str, Any], answers: list[dict[str, Any
     return tidy_markdown("\n".join(lines))
 
 
+# --------------------------------------------------------------------------- arXiv 摘要页的题录
+
+
+@dataclass
+class ArxivMeta:
+    """从 arXiv 摘要页读出来的东西：这一版的题录，以及全文在哪。"""
+
+    ident: str = ""  # 带版本号的编号，如 1706.03762v5
+    title: str = ""
+    authors: list[str] = field(default_factory=list)
+    dateline: str = ""  # 页面上的原话，如 Submitted on 12 Jun 2017 (v1), last revised 2 Aug 2023 (this version, v7)
+    history: list[tuple[str, str]] = field(default_factory=list)  # 每一版的提交日期：[("v1", "2017-06-12"), ...]
+    fields: list[tuple[str, str]] = field(default_factory=list)  # 其余各项：[("Comments", "15 pages, 5 figures"), ...]
+    license: str = ""
+    html_url: str = ""  # 这一版的 HTML 全文页；页面上没有这个链接就是没有 HTML 版
+    pdf_url: str = ""
+
+
+_ARXIV_VERSION = re.compile(r"\[v(\d+)\]\s*\w{3},\s*(\d{1,2})\s+(\w{3})\s+(\d{4})")
+_ARXIV_FIELD_LABELS = {
+    "comments": "作者备注",
+    "subjects": "学科分类",
+    "journal reference": "期刊引用",
+    "related doi": "相关 DOI",
+    "report number": "报告编号",
+    "msc classes": "MSC 分类",
+    "acm classes": "ACM 分类",
+}
+
+
+def _node_text(node: object, separator: str = " ") -> str:
+    return _WS.sub(" ", node.get_text(separator)).strip() if isinstance(node, Tag) else ""
+
+
+def arxiv_meta(html: str) -> ArxivMeta | None:
+    """解析 arXiv 摘要页。认不出是摘要页时返回 None。"""
+    soup = BeautifulSoup(html, "lxml")
+
+    def named(name: str) -> str:
+        tag = soup.find("meta", attrs={"name": name})
+        return _plain(tag.get("content")) if isinstance(tag, Tag) else ""
+
+    meta = ArxivMeta()
+    meta.title = named("citation_title") or re.sub(r"^Title:\s*", "", _node_text(soup.select_one("h1.title")))
+    meta.authors = [name for name in (_node_text(link) for link in soup.select(".authors a")) if name]
+    versioned = re.search(r"arXiv:(\S+?v\d+)", _node_text(soup.select_one("td.arxividv")))
+    meta.ident = versioned.group(1) if versioned else named("citation_arxiv_id")
+    if not meta.title or not meta.ident:
+        return None
+    meta.dateline = _node_text(soup.select_one(".dateline"), "").strip("[] ")
+    for number, day, month, year in _ARXIV_VERSION.findall(_node_text(soup.select_one(".submission-history"))):
+        try:
+            meta.history.append((f"v{number}", dt.datetime.strptime(f"{day} {month} {year}", "%d %b %Y").strftime("%Y-%m-%d")))
+        except ValueError:
+            continue
+    for row in soup.select(".metatable tr"):
+        cells = row.find_all("td")
+        if len(cells) < 2:
+            continue
+        kinds = set(cells[1].get("class") or [])
+        label = _node_text(cells[0]).rstrip(": ")
+        if not label or kinds & {"arxivid", "arxividv", "arxivdoi"}:
+            continue  # 编号这几行另外写
+        if "doi" in kinds:
+            value = "、".join(str(link["href"]) for link in cells[1].find_all("a", href=True) if "doi.org/" in str(link["href"]))
+        else:
+            value = re.sub(r"\s+;\s*", "; ", _node_text(cells[1]))
+        if value:
+            meta.fields.append((label, value))
+    license_link = soup.select_one(".abs-license a[href]")
+    meta.license = str(license_link["href"]) if isinstance(license_link, Tag) else ""
+    for link in soup.select(".full-text a[href]"):
+        target = urljoin("https://arxiv.org/", str(link["href"]))
+        path = urlsplit(target).path
+        if _host(target) != "arxiv.org":
+            continue
+        if path.startswith("/html/") and not meta.html_url:
+            meta.html_url = target
+        elif path.startswith("/pdf/") and not meta.pdf_url:
+            meta.pdf_url = target
+    return meta
+
+
+def arxiv_header(meta: ArxivMeta, abs_url: str) -> str:
+    """放在全文前面的题录。摘要不重复写：全文里就有。"""
+    lines = [f"**arXiv 题录**（取自摘要页 {abs_url}）", "", f"- 标题：{meta.title}"]
+    if meta.authors:
+        lines.append("- 作者：" + "、".join(meta.authors[:30]) + (f" 等 {len(meta.authors)} 人" if len(meta.authors) > 30 else ""))
+    lines.append(f"- 编号：arXiv:{meta.ident}")
+    if meta.dateline:
+        lines.append(f"- 提交记录：{meta.dateline}")
+    if len(meta.history) > 1:
+        lines.append("- 各版本的提交日期：" + "；".join(f"{version} {day}" for version, day in meta.history[:20]))
+    for label, value in meta.fields:
+        lines.append(f"- {_ARXIV_FIELD_LABELS.get(label.lower(), label)}：{value}")
+    if meta.license:
+        lines.append(f"- 许可：{meta.license}")
+    if meta.pdf_url:
+        lines.append(f"- PDF：{meta.pdf_url}")
+    return "\n".join(lines)
+
+
 # --------------------------------------------------------------------------- 编排
 
 
@@ -543,8 +671,12 @@ class Adapters:
 
     # ------------------------------------------------------------------ 优先走接口的站点
 
-    async def first(self, url: str) -> Document | None:
-        """页面必然被拦、而官方接口可用的站点：直接读接口。不属于这类站点或接口失败时返回 None。"""
+    async def first(self, url: str, *, mode: str = "main", render: str = "auto") -> Document | None:
+        """有更合适的地方可读、不必先抓所请求页面的站点。不属于这类站点，或那条路没走通时返回 None。
+
+        npm、Stack Exchange 的页面必然被拦，而官方接口可用，直接读接口。
+        arXiv 的摘要页上只有摘要，改读全文；mode 为 full 时调用方要的是页面本身，不改。
+        """
         try:
             package = npm_ref(url)
             if package:
@@ -552,9 +684,60 @@ class Adapters:
             question = stackexchange_ref(url)
             if question:
                 return await self._stackexchange(url, *question)
+            paper = arxiv_abs_ref(url) if mode == "main" else None
+            if paper:
+                return await self._arxiv(paper, render)
         except Exception:  # noqa: BLE001 —— 适配出错不应影响正常抓取
             log.exception("站点适配出错：%s", url)
         return None
+
+    async def _arxiv(self, ident: str, render: str) -> Document | None:
+        """读一篇 arXiv 论文的全文：这一版有 HTML 版就读 HTML 版，没有或没读到就读 PDF，开头附上摘要页的题录。
+
+        摘要页本身没读到、或两种全文都没读到时返回 None，由调用方照常去抓摘要页。
+        """
+        abs_url = f"https://arxiv.org/abs/{ident}"
+        # 摘要页正常一秒内返回；这里读不到就不多等，调用方还会按正常流程（带重试）再抓它一次
+        status, body, charset = await self._get(abs_url, accept=ACCEPT_HTML, timeout=10.0, attempts=1)
+        if status != 200 or not body:
+            return None
+        html, _ = decode_text(body, charset)
+        meta = await asyncio.to_thread(arxiv_meta, html)
+        if meta is None:
+            return None
+        found: tuple[str, Document] | None = None
+        deadline = time.monotonic() + 75  # 两种全文合计最多等这么久
+        for name, link in (("HTML 全文版", meta.html_url), ("PDF", meta.pdf_url)):
+            remaining = deadline - time.monotonic()
+            if not link or remaining < 5:
+                continue
+            try:
+                fetched = await asyncio.wait_for(self._fetch_page(link, "main", render), timeout=min(45.0, remaining))
+            except (TimeoutError, FetchError, BlockedAddressError):
+                continue
+            if fetched.state == "ok" and fetched.kind in ("html", "pdf") and fetched.text_len >= 3000:
+                found = (name, fetched)
+                break
+        if found is None:
+            return None
+        label, document = found
+        note = f"所请求的 arXiv 摘要页上只有摘要，已改读这篇论文的 {label}；开头的题录取自摘要页"
+        if label == "PDF":
+            note += "（这一版的 HTML 全文版没有读到）" if meta.html_url else "（这一版没有 HTML 全文版）"
+        notes = [note]
+        asked = re.search(r"v\d+$", ident)
+        if asked and meta.history and meta.history[-1][0] != asked.group(0):
+            notes.append(f"所请求的是 {asked.group(0)}，这篇论文的最新版本是 {meta.history[-1][0]}")
+        source = f"**以下全文取自 arXiv 的 {label}：{document.final_url}**"
+        document.markdown = tidy_markdown(f"{arxiv_header(meta, abs_url)}\n\n---\n\n{source}\n\n{document.markdown}")
+        document.text_len = visible_len(document.markdown)
+        document.title = meta.title
+        document.origin = f"arXiv 的 {label}"
+        document.notes[:0] = notes
+        kept = {key: value for key, value in document.meta.items() if key == "pages"}
+        authors = "、".join(meta.authors[:3]) + (" 等" if len(meta.authors) > 3 else "")
+        document.meta = {**kept, "site": "arXiv", **({"date": meta.history[0][1]} if meta.history else {}), **({"author": authors} if authors else {})}
+        return document
 
     async def _npm(self, url: str, name: str, wanted: str | None) -> Document | None:
         encoded = quote(name, safe="@")

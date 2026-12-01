@@ -3,7 +3,17 @@ import asyncio
 import pytest
 
 from webfetch_mcp import adapters
-from webfetch_mcp.adapters import Adapters, PaperRef, clean_doi, npm_ref, paper_ref, stackexchange_ref
+from webfetch_mcp.adapters import (
+    Adapters,
+    PaperRef,
+    arxiv_abs_ref,
+    arxiv_header,
+    arxiv_meta,
+    clean_doi,
+    npm_ref,
+    paper_ref,
+    stackexchange_ref,
+)
 from webfetch_mcp.config import Settings
 from webfetch_mcp.document import Document
 
@@ -266,3 +276,177 @@ def test_staggered_prefers_primary_but_does_not_wait_forever():
 
     assert asyncio.run(scenario()) == ("primary", "backup", "backup", None)
     assert order == ["a", "c", "d", "e", "f", "g", "h"]  # primary 及时给出结果时不去打扰 backup
+
+
+# --------------------------------------------------------------------------- arXiv 摘要页
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://arxiv.org/abs/2505.03691", "2505.03691"),
+        ("https://arxiv.org/abs/2505.03691v2", "2505.03691v2"),
+        ("http://www.arxiv.org/abs/1706.03762V5/", "1706.03762v5"),
+        ("https://export.arxiv.org/abs/2505.03691?context=quant-ph", "2505.03691"),
+        ("https://arxiv.org/abs/hep-th/9711200", "hep-th/9711200"),
+        ("https://arxiv.org/abs/math.GT/0309136v1", "math.GT/0309136v1"),
+        ("https://doi.org/10.48550/arXiv.1706.03762", "1706.03762"),
+        ("https://doi.org/10.48550/arXiv.hep-th/9711200", "hep-th/9711200"),
+    ],
+)
+def test_arxiv_abs_ref(url, expected):
+    assert arxiv_abs_ref(url) == expected
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://arxiv.org/pdf/2505.03691",  # 本身就是全文
+        "https://arxiv.org/html/2505.03691v1",
+        "https://arxiv.org/list/cs.LG/recent",
+        "https://arxiv.org/abs/",
+        "https://arxiv.org/abs/2505.03691/extra",
+        "https://ar5iv.labs.arxiv.org/html/1706.03762",
+        "https://www.alphaxiv.org/abs/2505.03691",
+        "https://doi.org/10.1103/zr6v-vpkv",
+    ],
+)
+def test_other_arxiv_and_doi_addresses_are_left_alone(url):
+    assert arxiv_abs_ref(url) is None
+
+
+ARXIV_ABS = """<html><head>
+<meta name="citation_title" content="Attention Is All You Need" />
+<meta name="citation_author" content="Vaswani, Ashish" />
+<meta name="citation_arxiv_id" content="1706.03762" />
+<meta name="citation_pdf_url" content="https://arxiv.org/pdf/1706.03762" />
+</head><body><div id="abs">
+<div class="dateline">
+  [Submitted on 12 Jun 2017 (<a href="https://arxiv.org/abs/1706.03762v1">v1</a>), revised 6 Dec 2017 (this version, v5), <em>latest version 2 Aug 2023</em> (<a href="https://arxiv.org/abs/1706.03762v7">v7</a>)]</div>
+<h1 class="title mathjax"><span class="descriptor">Title:</span>Attention Is All You Need</h1>
+<div class="authors"><span class="descriptor">Authors:</span><a href="/search/cs?query=Vaswani">Ashish Vaswani</a>, <a href="/search/cs?query=Shazeer">Noam Shazeer</a></div>
+<blockquote class="abstract mathjax"><span class="descriptor">Abstract:</span>The dominant sequence transduction models are based on recurrent networks.</blockquote>
+<div class="metatable"><table summary="Additional metadata">
+<tr><td class="tablecell label">Comments:</td><td class="tablecell comments mathjax">15 pages, 5 figures</td></tr>
+<tr><td class="tablecell label">Subjects:</td><td class="tablecell subjects"><span class="primary-subject">Computation and Language (cs.CL)</span>
+ ; Machine Learning (cs.LG)</td></tr>
+<tr><td class="tablecell label">Report number:</td><td class="tablecell jref">HUTP-98/A097</td></tr>
+<tr><td class="tablecell label">Cite as:</td><td class="tablecell arxivid"><span class="arxivid"><a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a> [cs.CL]</span></td></tr>
+<tr><td class="tablecell label">&nbsp;</td><td class="tablecell arxividv">(or <span class="arxivid"><a href="https://arxiv.org/abs/1706.03762v5">arXiv:1706.03762v5</a> [cs.CL]</span> for this version)</td></tr>
+<tr><td class="tablecell label">&nbsp;</td><td class="tablecell arxivdoi"><a href="https://doi.org/10.48550/arXiv.1706.03762">https://doi.org/10.48550/arXiv.1706.03762</a><div class="button-and-tooltip">Focus to learn more</div></td></tr>
+<tr><td class="tablecell label">Journal reference:</td><td class="tablecell jref">Adv. Neural Inf. Process. Syst. 30 (2017)</td></tr>
+<tr><td class="tablecell label"><abbr title="Digital Object Identifier">Related DOI</abbr>:</td><td class="tablecell doi"><a href="https://doi.org/10.1000/xyz">https://doi.org/10.1000/xyz</a><div class="button-and-tooltip">Focus to learn more</div></td></tr>
+</table></div>
+<div class="submission-history"><h2>Submission history</h2> From: Ashish Vaswani [<a href="/show-email/f53b7360/1706.03762">view email</a>]<br/>
+<strong><a href="/abs/1706.03762v1">[v1]</a></strong> Mon, 12 Jun 2017 17:57:34 UTC (1,102 KB)<br/>
+<strong>[v5]</strong> Wed, 6 Dec 2017 03:30:32 UTC (1,124 KB)<br/>
+<strong><a href="/abs/1706.03762v7">[v7]</a></strong> Wed, 2 Aug 2023 00:41:18 UTC (1,124 KB)<br/></div></div>
+<div class="extra-services"><div class="full-text"><a name="other"></a><span class="descriptor">Full-text links:</span><h2>Access Paper:</h2><ul>
+<li><a href="/pdf/1706.03762v5" class="abs-button download-pdf">View PDF</a></li>
+<li><a href="https://arxiv.org/html/1706.03762v5" class="abs-button" id="latexml-download-link">HTML (experimental)</a></li>
+<li><a href="/src/1706.03762v5" class="abs-button download-eprint">TeX Source</a></li></ul>
+<div class="abs-license"><a href="http://arxiv.org/licenses/nonexclusive-distrib/1.0/" title="Rights to this article">view license</a></div></div></div>
+</body></html>"""
+ARXIV_HTML_LINK = '<li><a href="https://arxiv.org/html/1706.03762v5" class="abs-button" id="latexml-download-link">HTML (experimental)</a></li>'
+
+
+def test_arxiv_meta_reads_the_abstract_page():
+    meta = arxiv_meta(ARXIV_ABS)
+    assert meta is not None
+    assert (meta.ident, meta.title, meta.authors) == ("1706.03762v5", "Attention Is All You Need", ["Ashish Vaswani", "Noam Shazeer"])
+    assert meta.dateline == "Submitted on 12 Jun 2017 (v1), revised 6 Dec 2017 (this version, v5), latest version 2 Aug 2023 (v7)"
+    assert meta.history == [("v1", "2017-06-12"), ("v5", "2017-12-06"), ("v7", "2023-08-02")]
+    assert meta.fields == [
+        ("Comments", "15 pages, 5 figures"),
+        ("Subjects", "Computation and Language (cs.CL); Machine Learning (cs.LG)"),
+        ("Report number", "HUTP-98/A097"),
+        ("Journal reference", "Adv. Neural Inf. Process. Syst. 30 (2017)"),
+        ("Related DOI", "https://doi.org/10.1000/xyz"),
+    ]
+    assert (meta.html_url, meta.pdf_url) == ("https://arxiv.org/html/1706.03762v5", "https://arxiv.org/pdf/1706.03762v5")
+    assert meta.license == "http://arxiv.org/licenses/nonexclusive-distrib/1.0/"
+    header = arxiv_header(meta, "https://arxiv.org/abs/1706.03762v5")
+    assert "- 标题：Attention Is All You Need" in header and "- 作者：Ashish Vaswani、Noam Shazeer" in header
+    assert "- 编号：arXiv:1706.03762v5" in header and "- 各版本的提交日期：v1 2017-06-12；v5 2017-12-06；v7 2023-08-02" in header
+    assert "- 作者备注：15 pages, 5 figures" in header and "- 报告编号：HUTP-98/A097" in header and "- 相关 DOI：https://doi.org/10.1000/xyz" in header
+    assert "Focus to learn more" not in header and "Abstract" not in header
+    assert arxiv_meta("<html><body><h1>Some other page</h1></body></html>") is None
+
+
+def _arxiv_adapter(monkeypatch, page: str, pages: dict[str, Document], *, status: int = 200):
+    """适配器：摘要页返回 page，其余地址按 pages 给出抓取结果。返回 (适配器, 请求过的接口地址, 抓过的页面地址)。"""
+    asked: list[str] = []
+    fetched: list[str] = []
+
+    async def fetch_page(url: str, mode: str, render: str) -> Document:
+        fetched.append(url)
+        assert mode == "main"
+        return pages[url]
+
+    adapter = Adapters(Settings(), http=None, fetch_page=fetch_page)  # type: ignore[arg-type]
+
+    async def fake_get(url: str, **_: object):
+        asked.append(url)
+        return status, page.encode("utf-8"), "utf-8"
+
+    monkeypatch.setattr(adapter, "_get", fake_get)
+    return adapter, asked, fetched
+
+
+def _fulltext(url: str, *, kind: str = "html", words: int = 900) -> Document:
+    markdown = "# Attention Is All You Need\n\n" + "full text " * words
+    return Document(requested_url=url, final_url=url, status=200, via="http", kind=kind, state="ok", markdown=markdown, text_len=len(markdown) * 8 // 10,
+                    extractor="container" if kind == "html" else "pdf", meta={"site": "arxiv.org", "author": "Affiliation Google Brain Email", "pages": "15"})  # fmt: skip
+
+
+def test_arxiv_abstract_page_is_replaced_by_the_html_full_text(monkeypatch):
+    html_url = "https://arxiv.org/html/1706.03762v5"
+    adapter, asked, fetched = _arxiv_adapter(monkeypatch, ARXIV_ABS, {html_url: _fulltext(html_url)})
+    document = asyncio.run(adapter.first("https://arxiv.org/abs/1706.03762v5", mode="main", render="auto"))
+    assert document is not None and document.state == "ok" and document.complete
+    assert asked == ["https://arxiv.org/abs/1706.03762v5"] and fetched == [html_url]
+    assert (document.final_url, document.kind, document.origin) == (html_url, "html", "arXiv 的 HTML 全文版")
+    assert document.title == "Attention Is All You Need"
+    assert document.meta == {"pages": "15", "site": "arXiv", "date": "2017-06-12", "author": "Ashish Vaswani、Noam Shazeer"}
+    assert document.markdown.startswith("**arXiv 题录**（取自摘要页 https://arxiv.org/abs/1706.03762v5）")
+    assert "**以下全文取自 arXiv 的 HTML 全文版：https://arxiv.org/html/1706.03762v5**\n\n# Attention Is All You Need" in document.markdown
+    assert "已改读这篇论文的 HTML 全文版" in document.notes[0]
+    assert document.notes[1] == "所请求的是 v5，这篇论文的最新版本是 v7"
+
+
+def test_arxiv_paper_without_html_version_is_read_from_pdf(monkeypatch):
+    pdf_url = "https://arxiv.org/pdf/1706.03762v5"
+    adapter, _, fetched = _arxiv_adapter(monkeypatch, ARXIV_ABS.replace(ARXIV_HTML_LINK, ""), {pdf_url: _fulltext(pdf_url, kind="pdf")})
+    document = asyncio.run(adapter.first("https://doi.org/10.48550/arXiv.1706.03762", mode="main", render="auto"))
+    assert document is not None and fetched == [pdf_url]
+    assert (document.final_url, document.kind, document.origin) == (pdf_url, "pdf", "arXiv 的 PDF")
+    assert "这一版没有 HTML 全文版" in document.notes[0]
+    assert len(document.notes) == 1  # 地址里没有指定版本，不提"最新版本是哪个"
+
+
+def test_arxiv_html_version_that_did_not_load_falls_back_to_pdf(monkeypatch):
+    html_url, pdf_url = "https://arxiv.org/html/1706.03762v5", "https://arxiv.org/pdf/1706.03762v5"
+    broken = Document(requested_url=html_url, final_url=html_url, status=404, via="http", kind="html", state="not_found", markdown="No HTML", text_len=7)
+    adapter, _, fetched = _arxiv_adapter(monkeypatch, ARXIV_ABS, {html_url: broken, pdf_url: _fulltext(pdf_url, kind="pdf")})
+    document = asyncio.run(adapter.first("https://arxiv.org/abs/1706.03762v5", mode="main", render="auto"))
+    assert document is not None and fetched == [html_url, pdf_url]
+    assert document.final_url == pdf_url and "这一版的 HTML 全文版没有读到" in document.notes[0]
+
+
+def test_arxiv_falls_through_to_the_abstract_page_when_no_full_text_can_be_read(monkeypatch):
+    html_url, pdf_url = "https://arxiv.org/html/1706.03762v5", "https://arxiv.org/pdf/1706.03762v5"
+    short = _fulltext(html_url, words=20)  # 转换失败的 HTML 版只有一点点内容
+    scanned = Document(requested_url=pdf_url, final_url=pdf_url, status=200, via="http", kind="pdf", state="unsupported", reason="PDF 里没有可提取的文字")
+    adapter, _, fetched = _arxiv_adapter(monkeypatch, ARXIV_ABS, {html_url: short, pdf_url: scanned})
+    assert asyncio.run(adapter.first("https://arxiv.org/abs/1706.03762v5", mode="main", render="auto")) is None
+    assert fetched == [html_url, pdf_url]
+
+    adapter, asked, fetched = _arxiv_adapter(monkeypatch, "<html><body>Not found</body></html>", {}, status=404)
+    assert asyncio.run(adapter.first("https://arxiv.org/abs/1706.03762v5", mode="main", render="auto")) is None
+    assert asked == ["https://arxiv.org/abs/1706.03762v5"] and fetched == []
+
+
+def test_arxiv_abstract_page_is_fetched_as_is_in_full_mode(monkeypatch):
+    adapter, asked, fetched = _arxiv_adapter(monkeypatch, ARXIV_ABS, {})
+    assert asyncio.run(adapter.first("https://arxiv.org/abs/1706.03762v5", mode="full", render="auto")) is None
+    assert asked == [] and fetched == []

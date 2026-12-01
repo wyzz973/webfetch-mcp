@@ -24,6 +24,8 @@ from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
 from bs4.element import PreformattedString
 from markdownify import markdownify
 
+from .formulas import normalize_latexml, normalize_math
+
 # 有些站点把 XML 当 HTML 发出来，照常按 HTML 解析即可
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
@@ -247,7 +249,7 @@ def _absolutize(root: Tag, base_url: str) -> None:
         if not isinstance(href, str):
             continue
         href = href.strip()
-        if href.lower().startswith(("javascript:", "vbscript:")) or href in ("", "#"):
+        if href.lower().startswith(("javascript:", "vbscript:")) or href.lower() in ("", "#", "mailto:", "tel:"):
             a.unwrap()
             continue
         if not href.lower().startswith(("mailto:", "tel:", "data:")):
@@ -349,6 +351,42 @@ def _mark_anchor(root: Tag, anchor: str | None) -> None:
     target = root.find(id=anchor) or root.find("a", attrs={"name": anchor})
     if isinstance(target, Tag):
         target.insert_before(NavigableString(ANCHOR_MARK))
+
+
+_HAS_MATH = re.compile(r"<math[\s>]", re.I)
+
+
+def _normalize_formulas(root: Tag, soup: BeautifulSoup, html: str) -> None:
+    """公式换成 TeX 源码；LaTeXML 生成的论文页（arXiv 的 HTML 全文页、ar5iv）另作整理。绝大多数页面两样都没有。"""
+    if "ltx_" in html:
+        normalize_latexml(root, soup)
+    if _HAS_MATH.search(html):
+        normalize_math(root, soup)
+
+
+def _squash(text: str) -> str:
+    """只留文字和数字，用来比较两段文字是不是同一句话：不受空白、标点、上下标记号的影响。"""
+    return re.sub(r"[\W_]+", "", text).lower()
+
+
+def _has_title(head: str, title: str) -> bool:
+    """正文开头（head）是不是已经有这个标题了。
+
+    原样出现在开头这一段里就算有。此外，页面标题和正文里的标题常常不是逐字相同：正文里的带着代码或上下标的
+    记号，带公式的标题在 <title> 里是一串乱掉的符号。所以再看两样：有没有哪一行只比文字和数字时以这个标题开头；
+    有没有哪一行标题包含了页面标题的大部分词。
+    """
+    if _WS.sub("", title)[:30] in _WS.sub("", head):
+        return True
+    key = _squash(title)[:30]
+    if not key:
+        return False
+    if any(_squash(line).startswith(key) for line in head.splitlines()):
+        return True
+    words = set(re.findall(r"\w{3,}", title.lower()))
+    if len(words) < 3:
+        return False
+    return any(len(words & set(re.findall(r"\w{3,}", line.lower()))) >= 0.7 * len(words) for line in head.splitlines() if line.startswith("#"))
 
 
 # --------------------------------------------------------------------------- 正文容器定位
@@ -531,7 +569,7 @@ def extract_html(html: str, url: str, *, mode: str = "main", anchor: str | None 
 
     result.title = title
     result.meta = meta
-    if title and _WS.sub("", title)[:30] not in _WS.sub("", result.markdown[:600]):
+    if title and not _has_title(result.markdown[:600], title):  # 正文开头没有标题时补上
         shift = len(f"# {title}\n\n")
         result.markdown = f"# {title}\n\n{result.markdown}"
         if result.anchor_offset is not None:
@@ -546,6 +584,7 @@ def _extract_container(html: str, url: str, ref_text: str, ref_len: int, anchor:
     if container is None:
         return None
     _prune_junk(container, counts)
+    _normalize_formulas(container, soup, html)
     _normalize_code_blocks(container, soup)
     _absolutize(container, urljoin(url, base_href) if base_href else url)
     _mark_anchor(container, anchor)
@@ -565,6 +604,7 @@ def _extract_container(html: str, url: str, ref_text: str, ref_len: int, anchor:
 def html_to_markdown(html: str, base_url: str = "") -> str:
     """把一段 HTML 原样转成 Markdown（不做正文识别）。供站点接口返回的 HTML 片段、文档转换结果使用。"""
     soup, body, _ = _parse(html)
+    _normalize_formulas(body, soup, html)
     _normalize_code_blocks(body, soup)
     _absolutize(body, base_url)
     return tidy_markdown(_to_markdown(body.decode_contents()))
@@ -576,6 +616,7 @@ def _extract_full(html: str, url: str, *, anchor: str | None, drop_junk_tags: bo
         for tag in body.find_all(_JUNK_TAGS):
             if tag.parent is not None and tag.name != "form":
                 tag.decompose()
+    _normalize_formulas(body, soup, html)
     _normalize_code_blocks(body, soup)
     _absolutize(body, urljoin(url, base_href) if base_href else url)
     _mark_anchor(body, anchor)

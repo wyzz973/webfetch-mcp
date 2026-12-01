@@ -200,7 +200,7 @@ class Pipeline:
         use_adapters = self.adapters.enabled and mode != "raw"
         document: Document | None = None
         if use_adapters and render != "always":
-            document = await self.adapters.first(url)
+            document = await self.adapters.first(url, mode=mode, render=render)
         if document is None:
             document = await self._live(url, nav_url, anchor, mode, render, fresh)
             if use_adapters and document.state in ("blocked", "thin", "error", "http_error") and document.reason not in ("address", "bad_url"):
