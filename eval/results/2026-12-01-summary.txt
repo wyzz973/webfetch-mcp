@@ -1,0 +1,145 @@
+=== 总览（312 条）===
+  成功:  259   83.0%
+  部分:    1    0.3%
+  可疑:    9    2.9%
+  失败:   43   13.8%
+
+=== 按状态 ===
+  ok          269   86.2%
+  blocked      28    9.0%
+  error         6    1.9%
+  thin          5    1.6%
+  not_found     2    0.6%
+  http_error    1    0.3%
+  unsupported   1    0.3%
+
+=== 成功结果的来源 ===
+  http/html/container                187
+  browser/html/container              23
+  http/markdown/passthrough           17
+  api/paper/paper-full                10
+  http/pdf/pdf                         7
+  http/text/text                       3
+  browser/html/visible-text            3
+  browser/html/full-auto               3
+  http/html/trafilatura                2
+  browser/html/trafilatura             2
+  http/office/docx                     1
+  api/package/npm                      1
+
+=== 成功结果的对照命中率（259 条有对照）===
+  中位数 0.93，≥0.8: 219，0.5–0.8: 36，0.25–0.5: 4
+
+=== 耗时 ===
+  中位数 1.3s，90 分位 13.1s，最长 53.4s
+  http     244 条，中位数 1.0s
+  browser   50 条，中位数 8.5s
+  api       12 条，中位数 25.6s
+
+=== 未成功的 53 条 ===
+  [失败] blocked    via=http    HTTP 403 文字=21     命中=0.00  bianke.cnki.net  HTTP 403
+        https://bianke.cnki.net/Web/Article/XJSG202311002.html
+  [失败] blocked    via=http    HTTP 403 文字=3      命中=0.00  cn.investing.com  HTTP 403
+        https://cn.investing.com/economiccalendar/interest-rate-decision-168?desktop=1
+  [失败] blocked    via=browser HTTP 403 文字=123    命中=0.00  eprint.iacr.org  Cloudflare 人机质询
+        https://ePrint.iacr.org/2026/543.pdf#62#95#62
+  [失败] blocked    via=http    HTTP 403 文字=23     命中=0.00  gtm-cn-uqm3dbhc20k.guangdong.chinatax.gov.cn  HTTP 403
+        https://gtm-cn-uqm3dbhc20k.guangdong.chinatax.gov.cn/gdsw/gzsw_xzfw/2026-04/20/content_a232b5691511474898f7b15f1cd36485.
+  [失败] blocked    via=browser HTTP 200 文字=23     命中=0.00  hanwuji.xiachufang.com  页面含验证/拦截特征（滑动验证）
+        https://hanwuji.xiachufang.com/recipe/107486140/
+  [失败] blocked    via=http    HTTP 403 文字=12     命中=0.00  honto.jp  HTTP 403
+        https://honto.jp/ebook/pd-review_0633143236.html?pgno=6&rtcl=03&srt=4#1
+  [失败] blocked    via=browser HTTP 418 文字=299    命中=0.00  ieeexplore.ieee.org  HTTP 418，页面含验证/拦截特征（Unusual Traffic）
+        https://ieeexplore.ieee.org/document/11256766#1
+  [失败] blocked    via=http    HTTP 202 文字=0      命中=0.00  ieeexplore.ieee.org  AWS WAF 访问检查
+        https://ieeexplore.ieee.org/document/9843966/authors#authors#10
+  [失败] blocked    via=http    HTTP 200 文字=375    命中=0.00  lkml.org  页面含验证/拦截特征（确认你是不是机器人）
+        https://lkml.org/lkml/2023/10/5/1192#1
+  [失败] blocked    via=http    HTTP 200 文字=375    命中=0.00  lkml.org  页面含验证/拦截特征（确认你是不是机器人）
+        https://lkml.org/lkml/2023/10/9/1563#1
+  [失败] blocked    via=http    HTTP 403 文字=16     命中=0.00  m.xiangha.com  HTTP 403
+        https://m.xiangha.com/caipu/78600271.html?fr=2
+  [失败] blocked    via=http    HTTP 403 文字=16     命中=0.00  m.xiangha.com  HTTP 403
+        https://m.xiangha.com/caipu/2358461.html
+  [失败] blocked    via=http    HTTP 200 文字=54     命中=0.00  mp.weixin.qq.com  页面含验证/拦截特征（环境异常）
+        http://mp.weixin.qq.com/s?__biz=MzU3NzEwNDkyMA==&mid=2247497566&idx=4&sn=26bee7a4daddb10c6fc1e73bb7594519
+  [失败] blocked    via=http    HTTP 200 文字=54     命中=0.00  mp.weixin.qq.com  页面含验证/拦截特征（环境异常）
+        http://mp.weixin.qq.com/s?__biz=MzIzNTQ3Njc3NA==&mid=2247485385&idx=3&sn=cb948051e3919c595d1cb9895820c570
+  [失败] blocked    via=http    HTTP 403 文字=0      命中=0.00  next.prd.pretrade.pepperstone.com  HTTP 403
+        https://next.prd.pretrade.pepperstone.com/es-la/analysis/navigating-markets/april-2026-fomc-review/
+  [失败] blocked    via=browser HTTP 403 文字=121    命中=0.00  ol.mingpao.com  Cloudflare 人机质询
+        https://ol.mingpao.com/ldy/cultureleisure/travel/20260411/1775839264687/%e6%b7%b1%e5%9c%b3%e7%81%a3%e6%b2%89%e6%b5%b8%e7
+  [失败] blocked    via=browser HTTP 468 文字=32     命中=0.00  qianzheng.cncn.com  HTTP 468
+        https://qianzheng.cncn.com/kunming/65753555034
+  [失败] blocked    via=http    HTTP 412 文字=0      命中=0.00  qikan.cqvip.com  HTTP 412
+        https://qikan.cqvip.com/Qikan/Article/Detail?id=7201612825&from=Qikan_Search_Index
+  [失败] blocked    via=browser HTTP 403 文字=132    命中=0.00  rri.co.id  Cloudflare 人机质询
+        https://rri.co.id/iptek/2487434/james-webb-temukan-bukti-terkuat-fenomena-bintang-lubang-hitam-key-point#1
+  [失败] blocked    via=browser HTTP 403 文字=138    命中=0.00  upcloud.com  Cloudflare 人机质询
+        https://upcloud.com/global/blog/postgresql-vs-mysql-practical-guide-modern-workloads/
+  [失败] blocked    via=browser HTTP 403 文字=141    命中=0.00  www.dachu.co  Cloudflare 人机质询
+        https://www.dachu.co/zh-cn/recipe/177667
+  [失败] blocked    via=browser HTTP 403 文字=141    命中=0.00  www.dachu.co  Cloudflare 人机质询
+        https://www.dachu.co/zh-hans/recipe/123852
+  [失败] blocked    via=browser HTTP 403 文字=138    命中=0.00  www.ipcc.ch  Cloudflare 人机质询
+        https://www.ipcc.ch/srocc/headline-statements/#1
+  [失败] blocked    via=browser HTTP 403 文字=138    命中=0.00  www.ipcc.ch  Cloudflare 人机质询
+        https://www.ipcc.ch/report/ar6/syr/summary-for-policymakers/#3
+  [失败] blocked    via=browser HTTP 403 文字=120    命中=0.00  www.livesoccertv.com  Cloudflare 人机质询
+        https://www.livesoccertv.com/competitions/international/world-cup/?__cf_chl_f_tk=O6xxhWcurz8p6LNdU9ep3I00YpWl0y7ZBMTibLN
+  [失败] blocked    via=browser HTTP 403 文字=290    命中=0.00  www.research-collection.ethz.ch  HTTP 403
+        https://www.research-collection.ethz.ch/bitstream/handle/20.500.11850/438744/main.pdf;jsessionid=65B7E76915316955E9B4230
+  [失败] blocked    via=browser HTTP 403 文字=127    命中=0.00  www.sitepoint.com  Cloudflare 人机质询
+        https://www.sitepoint.com/cors-error-fix-troubleshooting-playbook/#1
+  [失败] blocked    via=http    HTTP 403 文字=0      命中=0.00  www.xiaochushuo.com  HTTP 403
+        https://www.xiaochushuo.com/caipu/255499519
+  [失败] error      via=none    HTTP 0   文字=0      命中=0.00  alicia.concytec.gob.pe  network
+        https://alicia.concytec.gob.pe/vufind/Record/UNHE_8da5d0f1508298211c2376ee7d9d20ba/Details#2
+  [失败] error      via=none    HTTP 0   文字=0      命中=0.00  alicia.concytec.gob.pe  network
+        https://alicia.concytec.gob.pe/vufind/Record/UNHE_8da5d0f1508298211c2376ee7d9d20ba#1
+  [失败] error      via=none    HTTP 0   文字=0      命中=0.00  api.finance.now.com  network
+        https://api.finance.now.com/news/post.php?id=926774
+  [失败] error      via=none    HTTP 0   文字=0      命中=0.00  hz.nstl.gov.cn  network
+        https://hz.nstl.gov.cn/paper_detail.html?id=73097761f34d786e9717c88b2a8e3715#1
+  [失败] error      via=none    HTTP 0   文字=0      命中=0.00  liuxue.test.xdf.cn  address
+        https://liuxue.test.xdf.cn/news/wenzhou_7672427.shtml
+  [失败] error      via=none    HTTP 0   文字=0      命中=0.00  www.olympics.com  timeout
+        https://www.olympics.com/zh/news/fifa-world-cup-2026-schedule-results-scores-standings-list?AnonymousID=f1e01df6-f4cb-49
+  [失败] http_error via=http    HTTP 500 文字=68     命中=0.00  library.nih.go.kr  HTTP 500
+        https://library.nih.go.kr/ncmiklib/search/Retrieve?an=S221133552500138X&dbid=edselp&type=other#1
+  [失败] not_found  via=http    HTTP 404 文字=96     命中=0.00  git.kernel.dk  HTTP 404
+        https://git.kernel.dk/cgit/linux/log/init?id=8d6bc6a2b1e15c64f670f93a472ad310953188b1&ofs=50&showmsg=1#6
+  [失败] not_found  via=http    HTTP 200 文字=166    命中=0.00  sh.12348.gov.cn  页面内容提示不存在
+        https://sh.12348.gov.cn/sites/12348/news-detail.jsp?entityid=5fcdf0500e9a4a489eec9ce01e3002a0&category=373fbf8db1c74c21b
+  [可疑] ok         via=http    HTTP 200 文字=10538  命中=0.00  chronosphere.io  
+        https://chronosphere.io/learn/know-the-sre-fundamentals-differences-between-sli-vs-slo-vs-sla/
+  [可疑] ok         via=browser HTTP 200 文字=1870   命中=0.17  data.bnf.fr  
+        https://data.bnf.fr/en/11949041/edward_gibbon_the_history_of_the_decline_and_fall_of_the_roman_empire/en.pdf#1#1#1
+  [可疑] ok         via=browser HTTP 200 文字=824    命中=0.00  finance.now.com  
+        https://finance.now.com/mobile/news/article/986633
+  [可疑] ok         via=http    HTTP 200 文字=1399   命中=0.00  iopscience.iop.org  
+        https://iopscience.iop.org/article/10.1088/2631-8695/aec0fe/meta
+  [可疑] ok         via=http    HTTP 200 文字=835    命中=0.05  news.cnr.cn  
+        https://news.cnr.cn/native/gd/20261130/t20261130_527887150.shtml?sign=ABZ0cnNfd2NtX3ByZXZpZXdfYWNjZXNzAAAH6gAAAAoAAAAeAA
+  [可疑] ok         via=browser HTTP 200 文字=691    命中=0.05  news.qq.com  
+        https://news.qq.com/rain/a/20261130A0F8F500
+  [可疑] ok         via=http    HTTP 200 文字=3842   命中=0.03  vacations.ctrip.com  
+        https://vacations.ctrip.com/visa/searchlist?poid=576#1
+  [可疑] ok         via=http    HTTP 200 文字=1375   命中=0.00  www.borsaitaliana.it  
+        https://www.borsaitaliana.it/borsa/notizie/teleborsa/finanza/fed-con-10-voti-su-12-a-favore-confermato-il-tasso-sui-fond
+  [部分] ok         via=api     HTTP 403 文字=1395   命中=0.20  www.sciencedirect.com  
+        https://www.sciencedirect.com/science/article/pii/S2352304226004563#1
+  [可疑] ok         via=browser HTTP 200 文字=869    命中=0.05  www.xn--sps601g2vu.cn  
+        http://www.xn--sps601g2vu.cn/news/799955
+  [失败] thin       via=http    HTTP 200 文字=192    命中=0.00  bf.ip138.com  内容过少
+        https://bf.ip138.com/saishi/11.htm#1
+  [失败] thin       via=browser HTTP 0   文字=197    命中=0.00  hal.science  内容过少
+        https://hal.science/LJLL/hal-05557135v1
+  [失败] thin       via=http    HTTP 200 文字=638    命中=0.80  m.dongao.com  内容过少
+        https://m.dongao.com/scjy/zixun_csrd/202611264703184.html
+  [失败] thin       via=http    HTTP 200 文字=139    命中=0.00  www.rednote.com  内容过少
+        http://www.rednote.com/discovery/item/6936958b000000001e005edf
+  [失败] thin       via=http    HTTP 200 文字=139    命中=0.00  www.rednote.com  内容过少
+        http://www.rednote.com/discovery/item/6927fc92000000000d036f68
+  [失败] unsupported via=http    HTTP 200 文字=0      命中=0.00  image-ppubs.uspto.gov  PDF 里没有可提取的文字
+        https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12160351#2#3#2
